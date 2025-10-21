@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Knowledge Portal</title>
+<style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 250px;
+    background-color: #2c3e50;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.3s ease-in-out;
+  }
+  .sidebar.collapsed {
+    transform: translateX(-250px);
+  }
+
+  .sidebar h2 {
+    text-align: center;
+    padding: 20px 10px;
+    border-bottom: 1px solid #34495e;
+    margin: 0;
+  }
+
+  .search-box {
+    padding: 10px;
+    border-bottom: 1px solid #34495e;
+  }
+  .search-box input {
+    width: 100%;
+    padding: 8px;
+    border-radius: 4px;
+    border: none;
+    outline: none;
+  }
+
+  .sheet-list {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .sheet-list button {
+    width: 100%;
+    padding: 15px 10px;
+    border: none;
+    background: none;
+    color: white;
+    text-align: left;
+    cursor: pointer;
+    border-bottom: 1px solid #34495e;
+    font-size: 16px;
+    transition: background 0.2s;
+  }
+  .sheet-list button:hover {
+    background-color: #34495e;
+  }
+  .sheet-list button.active {
+    background-color: #1abc9c;
+  }
+
+  /* Content */
+  .content {
+    flex: 1;
+    background-color: #ecf0f1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  iframe {
+    flex: 1;
+    width: 100%;
+    border: none;
+    transition: opacity 0.3s ease-in-out;
+  }
+
+  /* Toggle Button for Mobile */
+  .toggle-btn {
+    display: none;
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    background-color: #1abc9c;
+    border: none;
+    color: white;
+    padding: 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 1000;
+  }
+
+  /* Scrollbar styling */
+  .sheet-list::-webkit-scrollbar {
+      width: 6px;
+  }
+  .sheet-list::-webkit-scrollbar-thumb {
+      background-color: #1abc9c;
+      border-radius: 3px;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .sidebar {
+      position: absolute;
+      height: 100%;
+      z-index: 999;
+    }
+    .toggle-btn {
+      display: block;
+    }
+    .content {
+      flex: 1;
+    }
+  }
+</style>
+</head>
+<body>
+
+<button class="toggle-btn" id="toggleBtn">☰</button>
+
+<div class="sidebar" id="sidebar">
+  <h2>KP Portal</h2>
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="Search sheets...">
+  </div>
+  <div class="sheet-list" id="sheetList"></div>
+</div>
+
+<div class="content">
+  <iframe id="sheetFrame" src=""></iframe>
+</div>
+
+<script>
+  const sheets = [
+    { name: "Radiology", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQkOujPnHvQFucpVWwS38WuyG1f_eytwRLlfqIYsI8YE8UhKGMZM66K0HLcd33eaWq_tVIA2E8B4ehA/pubhtml?gid=2061802071&single=true&widget=true&headers=false" },
+    { name: "Walkin Centers", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxmwA1YqURM1M0_k9c3oHJCuygZwcG3O0ELuG3dO5t4SSwwnZByr8hM3y722EftWebxJl5xZ0sYCAq/pubhtml?gid=788296126&single=true&widget=true&headers=false" },
+    { name: "Walkin Centers ACCC", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxmwA1YqURM1M0_k9c3oHJCuygZwcG3O0ELuG3dO5t4SSwwnZByr8hM3y722EftWebxJl5xZ0sYCAq/pubhtml?gid=1733423442&single=true&widget=true&headers=false" },
+    { name: "Lab Location", url: "https://www.google.com/maps/d/embed?mid=1bn3GA1962mmeyrybNCUS0CrY3NsD4KI&ehbc=2E312F" },
+    { name: "Sheet 5 Name", url: "YOUR_SHEET_5_URL" }
+  ];
+
+  const sheetListDiv = document.getElementById('sheetList');
+  const sheetFrame = document.getElementById('sheetFrame');
+  const searchInput = document.getElementById('searchInput');
+  const sidebar = document.getElementById('sidebar');
+  const toggleBtn = document.getElementById('toggleBtn');
+
+  let filteredSheets = [...sheets];
+
+  function createButtons() {
+    sheetListDiv.innerHTML = '';
+    filteredSheets.forEach((sheet, index) => {
+      const btn = document.createElement('button');
+      btn.textContent = sheet.name;
+      if (sheet.url.startsWith('YOUR_SHEET')) {
+        btn.disabled = true;
+        btn.style.opacity = 0.5;
+      }
+      btn.onclick = () => loadSheet(index);
+      sheetListDiv.appendChild(btn);
+    });
+  }
+
+  function loadSheet(index) {
+    const sheet = filteredSheets[index];
+    if (!sheet.url || sheet.url.startsWith('YOUR_SHEET')) return;
+
+    // Lazy load with fade effect
+    sheetFrame.style.opacity = 0;
+    setTimeout(() => {
+      sheetFrame.src = sheet.url;
+      sheetFrame.onload = () => sheetFrame.style.opacity = 1;
+    }, 150);
+
+    const buttons = sheetListDiv.querySelectorAll('button');
+    buttons.forEach((btn, i) => btn.classList.toggle('active', i === index));
+
+    // Save last opened sheet
+    localStorage.setItem('lastSheetIndex', index);
+  }
+
+  // Search functionality
+  searchInput.addEventListener('input', () => {
+    const query = searchInput.value.toLowerCase();
+    filteredSheets = sheets.filter(sheet => sheet.name.toLowerCase().includes(query));
+    createButtons();
+  });
+
+  // Toggle sidebar for mobile
+  toggleBtn.addEventListener('click', () => {
+    sidebar.classList.toggle('collapsed');
+  });
+
+  // Initialize buttons
+  createButtons();
+
+  // Load last opened sheet or first one
+  const lastIndex = localStorage.getItem('lastSheetIndex') || 0;
+  if (filteredSheets[lastIndex]) loadSheet(lastIndex);
+</script>
+
+</body>
+</html>
