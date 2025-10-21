@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CSV Multi-Sheet Viewer — Searchable Sheets</title>
+  <style>
+    :root{
+      --sidebar-width:300px;
+      --accent:#1abc9c;
+      --bg:#f6f8fa;
+      --panel:#ffffff;
+      --muted:#6b7280;
+    }
+    html,body{height:100%;margin:0;font-family:Inter, Roboto, Arial, sans-serif;background:var(--bg);color:#111}
+    .app { display:flex; height:100vh; overflow:hidden; }
+    .sidebar {
+      width:var(--sidebar-width);
+      background:var(--panel);
+      border-right:1px solid #e6e9ee;
+      display:flex;
+      flex-direction:column;
+    }
+    .sidebar .top {
+      padding:16px;
+      border-bottom:1px solid #eef1f5;
+    }
+    .logo { font-weight:700;color:var(--accent);margin-bottom:8px }
+    .controls { display:flex; gap:8px; flex-wrap:wrap; }
+    input[type=file] { display:block; }
+    .sheet-list { padding:8px; overflow:auto; flex:1; }
+    .sheet-item {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:8px 10px; border-radius:6px; cursor:pointer;
+    }
+    .sheet-item:hover { background:#f1faf7; }
+    .sheet-item.active { background:var(--accent); color:#04211a; font-weight:600; }
+    .sheet-item small { color:var(--muted); margin-left:8px; font-weight:500 }
+    .content {
+      flex:1; display:flex; flex-direction:column; gap:8px; padding:12px;
+    }
+    .toolbar {
+      display:flex; gap:8px; align-items:center;
+    }
+    .search {
+      display:flex; gap:8px; align-items:center; background:var(--panel); padding:8px; border-radius:8px; border:1px solid #e6e9ee; flex:1;
+    }
+    .search input[type=search] { border:0; outline:0; width:100%; font-size:14px; background:transparent }
+    .actions { display:flex; gap:8px; }
+    button { background:var(--accent); color:#062b23; border:0; padding:8px 10px; border-radius:8px; cursor:pointer; font-weight:600 }
+    button.ghost { background:transparent; color:var(--muted); border:1px solid #e6e9ee; font-weight:500 }
+    .table-wrap { flex:1; overflow:auto; background:var(--panel); border-radius:8px; padding:12px; box-shadow:0 1px 0 rgba(0,0,0,0.03) }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    thead th { text-align:left; position:sticky; top:0; background:var(--panel); z-index:2; border-bottom:1px solid #eef1f5; padding:8px }
+    tbody td { padding:8px; border-bottom:1px solid #f1f3f6; vertical-align:top; white-space:pre-wrap }
+    .empty { color:var(--muted); padding:24px; text-align:center }
+    .small { font-size:12px; color:var(--muted) }
+    .hint { font-size:13px; color:var(--muted); margin-top:6px }
+    .paste-area { width:100%; min-height:120px; padding:8px; border-radius:8px; border:1px dashed #e6e9ee; background:#fff; resize:vertical; font-family:monospace; font-size:13px }
+    .footer { padding:10px; font-size:13px; color:var(--muted) }
+    @media (max-width:900px){
+      .sidebar { width:260px; }
+    }
+    @media (max-width:640px){
+      .app { flex-direction:column; }
+      .sidebar { width:100%; height:220px; order:2 }
+      .content { order:1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Sheets sidebar">
+      <div class="top">
+        <div class="logo">CSV Multi-Sheet Viewer</div>
+        <div class="controls">
+          <input id="fileInput" type="file" accept=".csv,text/csv" />
+          <button id="loadSample" class="ghost">Load Sample</button>
+        </div>
+        <div class="hint">Upload a single CSV that contains multiple sheets separated by one or more fully empty rows. Or paste CSV below.</div>
+        <div style="margin-top:8px">
+          <textarea id="pasteArea" class="paste-area" placeholder="Paste CSV content here (optional)"></textarea>
+          <div style="display:flex; gap:8px; margin-top:8px">
+            <button id="parsePaste" class="ghost">Parse Pasted CSV</button>
+            <button id="autoDetect" class="ghost">Auto-detect sheets</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-list" id="sheetList" role="list">
+        <!-- generated sheet items -->
+      </div>
+
+      <div class="footer">
+        <div class="small">Splitting rule: any row where every column is empty is treated as a sheet separator.</div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="toolbar">
+        <div class="search" title="Search only within active sheet">
+          <svg width="16" height="16" viewBox="0 0 24 24" style="opacity:.6"><path fill="currentColor" d="M9.5 3a6.5 6.5 0 014.93 10.5l4.03 4.03-1.41 1.41-4.03-4.03A6.5 6.5 0 119.5 3m0 2a4.5 4.5 0 100 9 4.5 4.5 0 000-9z"/></svg>
+          <input id="searchInput" type="search" placeholder="Search in active sheet..." aria-label="Search in active sheet" />
+          <div class="small" id="matchCount"></div>
+        </div>
+
+        <div class="actions">
+          <button id="downloadCsv">Download CSV</button>
+          <button id="downloadJson">Download JSON</button>
+        </div>
+      </div>
+
+      <div class="table-wrap" id="tableWrap" role="region" aria-live="polite">
+        <div class="empty" id="emptyState">No sheets loaded. Upload a CSV or paste content and click "Parse Pasted CSV".</div>
+        <table id="dataTable" hidden>
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- PapaParse for robust CSV parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script>
+    // Elements
+    const fileInput = document.getElementById('fileInput');
+    const pasteArea = document.getElementById('pasteArea');
+    const parsePasteBtn = document.getElementById('parsePaste');
+    const loadSampleBtn = document.getElementById('loadSample');
+    const autoDetectBtn = document.getElementById('autoDetect');
+    const sheetList = document.getElementById('sheetList');
+    const emptyState = document.getElementById('emptyState');
+    const table = document.getElementById('dataTable');
+    const tableHead = document.getElementById('tableHead');
+    const tableBody = document.getElementById('tableBody');
+    const searchInput = document.getElementById('searchInput');
+    const matchCount = document.getElementById('matchCount');
+    const downloadCsvBtn = document.getElementById('downloadCsv');
+    const downloadJsonBtn = document.getElementById('downloadJson');
+
+    // Data model: array of sheets { name, rows: [array-of-arrays], headers: [strings] }
+    let sheets = [];
+    let activeIndex = -1;
+    let filteredRows = []; // rows currently displayed after search
+
+    // Helper: split into sheets by fully-empty rows
+    function splitIntoSheets(rows) {
+      const chunks = [];
+      let cur = [];
+      for (const row of rows) {
+        // normalize cells to strings
+        const cells = row.map(c => c === null || c === undefined ? '' : String(c));
+        const allEmpty = cells.every(cell => cell.trim() === '');
+        if (allEmpty) {
+          if (cur.length > 0) {
+            chunks.push(cur);
+            cur = [];
+          } else {
+            // consecutive empty rows -> skip
+          }
+        } else {
+          cur.push(cells);
+        }
+      }
+      if (cur.length > 0) chunks.push(cur);
+      return chunks;
+    }
+
+    // Normalize sheet: detect header row (we'll assume the first non-empty row is header)
+    function normalizeSheet(chunk, defaultName) {
+      if (!chunk || chunk.length === 0) return null;
+      const headerRow = chunk[0].map(h => (h || '').toString().trim());
+      const dataRows = chunk.slice(1);
+      const nameCandidate = headerRow[0] || defaultName;
+      return { name: nameCandidate, headers: headerRow, rows: dataRows };
+    }
+
+    // Build sheets from parsed CSV data (array of arrays)
+    function buildSheetsFromRows(allRows) {
+      const chunks = splitIntoSheets(allRows);
+      const result = [];
+      for (let i = 0; i < chunks.length; i++) {
+        const normalized = normalizeSheet(chunks[i], `Sheet ${i+1}`);
+        if (normalized) result.push(normalized);
+      }
+      return result;
+    }
+
+    // Render sidebar list
+    function renderSheetList() {
+      sheetList.innerHTML = '';
+      for (let i = 0; i < sheets.length; i++) {
+        const s = sheets[i];
+        const div = document.createElement('div');
+        div.className = 'sheet-item' + (i === activeIndex ? ' active' : '');
+        div.setAttribute('role','button');
+        div.tabIndex = 0;
+        div.innerHTML = `<div>${escapeHtml(s.name)}</div><div class="small">${s.rows.length} rows</div>`;
+        div.addEventListener('click', ()=> setActiveSheet(i));
+        div.addEventListener('keydown', (e)=> { if (e.key === 'Enter') setActiveSheet(i); });
+        sheetList.appendChild(div);
+      }
+    }
+
+    // Escape helper
+    function escapeHtml(s) {
+      return String(s || '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    }
+
+    // Set active sheet and render table
+    function setActiveSheet(index) {
+      if (index < 0 || index >= sheets.length) return;
+      activeIndex = index;
+      renderSheetList();
+      searchInput.value = '';
+      renderTable();
+    }
+
+    // Render table using active sheet and current search
+    function renderTable() {
+      if (activeIndex === -1 || !sheets[activeIndex]) {
+        table.hidden = true;
+        emptyState.style.display = '';
+        return;
+      }
+      const sheet = sheets[activeIndex];
+      // build head
+      tableHead.innerHTML = '';
+      const headRow = document.createElement('tr');
+      for (const h of sheet.headers) {
+        const th = document.createElement('th');
+        th.textContent = h || '';
+        headRow.appendChild(th);
+      }
+      tableHead.appendChild(headRow);
+
+      // filter rows by search
+      const q = (searchInput.value || '').trim().toLowerCase();
+      const matched = [];
+      for (const r of sheet.rows) {
+        if (!q) { matched.push(r); continue; }
+        // treat each cell as string, include match if any cell includes the query substring
+        const any = r.some(cell => (cell || '').toString().toLowerCase().includes(q));
+        if (any) matched.push(r);
+      }
+      filteredRows = matched;
+
+      // render body
+      tableBody.innerHTML = '';
+      if (matched.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = sheet.headers.length || 1;
+        td.className = 'empty';
+        td.textContent = q ? 'No rows matched your search.' : 'No data rows available in this sheet.';
+        tr.appendChild(td);
+        tableBody.appendChild(tr);
+      } else {
+        for (const row of matched) {
+          const tr = document.createElement('tr');
+          for (let i = 0; i < sheet.headers.length; i++) {
+            const td = document.createElement('td');
+            td.textContent = (row[i] === undefined || row[i] === null) ? '' : row[i];
+            tr.appendChild(td);
+          }
+          tableBody.appendChild(tr);
+        }
+      }
+
+      // show/hide UI
+      table.hidden = false;
+      emptyState.style.display = 'none';
+      matchCount.textContent = (q ? `${matched.length} matches` : `${sheet.rows.length} rows`);
+    }
+
+    // Utilities: CSV/JSON download for active sheet
+    function downloadCsvForActive() {
+      if (activeIndex === -1) return alert('No active sheet to download');
+      const s = sheets[activeIndex];
+      const rows = [s.headers, ...s.rows];
+      const csv = Papa.unparse(rows);
+      downloadBlob(csv, `${sanitizeFilename(s.name)}.csv`, 'text/csv;charset=utf-8;');
+    }
+    function downloadJsonForActive() {
+      if (activeIndex === -1) return alert('No active sheet to download');
+      const s = sheets[activeIndex];
+      const objs = s.rows.map(r => {
+        const o = {};
+        for (let i = 0; i < s.headers.length; i++) o[s.headers[i] || `col${i+1}`] = r[i] || '';
+        return o;
+      });
+      downloadBlob(JSON.stringify(objs, null, 2), `${sanitizeFilename(s.name)}.json`, 'application/json;charset=utf-8;');
+    }
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+    function sanitizeFilename(name) {
+      return (name || 'sheet').replace(/\s+/g,'_').replace(/[^\w\-_.]/g,'').toLowerCase();
+    }
+
+    // File input handling
+    fileInput.addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        parseCsvString(reader.result);
+      };
+      reader.readAsText(f);
+    });
+
+    // Parse pasted CSV
+    parsePasteBtn.addEventListener('click', () => {
+      const txt = pasteArea.value;
+      if (!txt.trim()) return alert('Paste CSV content into the textarea first.');
+      parseCsvString(txt);
+    });
+
+    // Auto-detect: attempt to parse paste area or file contents already loaded; if none, open file dialog
+    autoDetectBtn.addEventListener('click', () => {
+      const txt = pasteArea.value;
+      if (txt.trim()) return parseCsvString(txt);
+      if (fileInput.files && fileInput.files[0]) {
+        fileInput.dispatchEvent(new Event('change')); // will read file
+        return;
+      }
+      fileInput.click();
+    });
+
+    // Load a sample (your provided CSV content trimmed and cleaned so it demonstrates splitting)
+    loadSampleBtn.addEventListener('click', () => {
+      const sample = `
+.       ,PERUNGUDI (  06.30 AM TO 08.00 PM   ) ,ADYAR (  07.00 AM TO 08.00 PM   ) ,ROYAPETTAH   ( 06.00 AM TO 07.30 PM  ),SALIGRAMAM (  07.00 AM TO 08.00 PM   ) ,ANNA NAGAR (  07.00 AM TO 07.00 PM  ),TAMBARAM (  07.00 AM TO 08.00 PM ) ,TAT TIME
+CT,07.00M TO  APPOINTMENT BASIS  ,NILL,NILL,NILL,NILL,NILL,4 TO 5 HOURS
+ECG,NILL,NILL,8:00AM TO 3:00PM,07.00AM TO 12.30PM,NILL,,
+USG,NILL,NILL,NILL,NILL,NILL,NILL,
+--EMPTY ROW (sheet separator)
+
+CT,08.00 AM TO 12.00 PM   APPOINTMENT,NILL,NILL,NILL,NILL,NILL,
+MRI,08.00 AM TO 12.00 PM  APPOINTMENT,NILL,NILL,NILL,NILL,NILL,
+AUDIOMETRY,NILL,NILL,NILL,NILL,NILL,NILL,
+
+--EMPTY ROW
+
+BLOOD,07.00AM TO 01.00PM,07.00AM TO 02.00PM,06.00AM TO 02.00PM,07.00AM TO 01.00PM,07.00AM TO 12.30PM,07.00AM TO 01.30PM,
+ECG,07.00AM TO 03.00PM,08.00AM TO 01.00PM,08.00AM TO 03.00PM,07.00AM TO 08.00PM,07.00AM TO 7.00PM,NILL,2 TO 3 HOURS
+SEMEN ANALYSIS,10.00 AM TO 12.00 PM ONLY AT OMR AND ROYA
+      `.trim();
+      pasteArea.value = sample;
+      parseCsvString(sample);
+    });
+
+    // Parse CSV string using PapaParse then create sheets
+    function parseCsvString(csvText) {
+      const parsed = Papa.parse(csvText, { skipEmptyLines: false, dynamicTyping: false });
+      // parsed.data is array of rows (arrays)
+      const allRows = parsed.data.map(r => r.map(cell => cell === undefined ? '' : cell));
+      sheets = buildSheetsFromRows(allRows);
+      if (sheets.length === 0) {
+        alert('No sheets detected. Make sure your CSV has at least one non-empty row.');
+        return;
+      }
+      // give better sheet names: if header row looks like "SERVICE,...", maybe use first header cell or find a row that looks like a name
+      sheets = sheets.map((s, idx) => {
+        let name = s.name;
+        // if the "headers" are numbers or single dots, fallback to Sheet N
+        const isUgly = s.headers.every(h => !h || /^\W*$/.test(h));
+        if (isUgly) name = `Sheet ${idx+1}`;
+        // if header text is very long, shorten
+        if (String(name).length > 50) name = String(name).slice(0,48) + '...';
+        return { ...s, name };
+      });
+
+      // set first sheet active
+      activeIndex = 0;
+      renderSheetList();
+      renderTable();
+    }
+
+    // Search handling (debounced)
+    let searchTimer = null;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        renderTable();
+      }, 160);
+    });
+
+    // Downloads
+    downloadCsvBtn.addEventListener('click', downloadCsvForActive);
+    downloadJsonBtn.addEventListener('click', downloadJsonForActive);
+
+    // Keyboard: arrow navigate the list
+    sheetList.addEventListener('keydown', (e) => {
+      const items = Array.from(sheetList.querySelectorAll('.sheet-item'));
+      if (!items.length) return;
+      const current = items.findIndex(it => it.classList.contains('active'));
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const next = Math.min(items.length - 1, Math.max(0, current + 1));
+        items[next].click();
+        items[next].focus();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const prev = Math.max(0, (current === -1 ? 0 : current - 1));
+        items[prev].click();
+        items[prev].focus();
+      }
+    });
+
+    // When page loads, give a tiny hint
+    (function initHint(){
+      // nothing to do
+    })();
+  </script>
+</body>
+</html>
