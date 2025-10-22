@@ -27,6 +27,21 @@
       </div>
     </div>
 
+    <!-- User Info Section -->
+    <div class="p-4 border-b border-gray-700 bg-gray-800">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-teal-600 flex items-center justify-center">
+          <span class="text-lg">👤</span>
+        </div>
+        <div>
+          <div class="text-sm font-medium mb-1">Current User's Login:</div>
+          <div class="text-sm font-bold" id="userLogin">MAHESUWARAN</div>
+          <div class="text-xs text-gray-400 mt-2">Current Date and Time (UTC):</div>
+          <div class="text-xs font-mono" id="currentDateTime">YYYY-MM-DD HH:MM:SS</div>
+        </div>
+      </div>
+    </div>
+
     <div class="p-3 border-b border-gray-700">
       <label for="searchInput" class="sr-only">Search sheets</label>
       <input id="searchInput" type="text" placeholder="Search sheets..."
@@ -103,36 +118,56 @@
   <script>
     // Data
     const sheets = [
-      { name: "Radiology", icon: "🩻", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQkOujPnHvQFucpVWwS38WuyG1f_eytwRLlfqIYsI8YE8UhKGMZM66K0HLcd33eaWq_tVIA2E8B4ehA/pubhtml?gid=2061802071&single=true&widget=true&headers=false" },
-      { name: "Walkin Centers", icon: "🏥", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxmwA1YqURM1M0_k9c3oHJCuygZwcG3O0ELuG3dO5t4SSwwnZByr8hM3y722EftWebxJl5xZ0sYCAq/pubhtml?gid=788296126&single=true&widget=true&headers=false" },
-      { name: "Walkin Centers ACCC", icon: "🏥", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxmwA1YqURM1M0_k9c3oHJCuygZwcG3O0ELuG3dO5t4SSwwnZByr8hM3y722EftWebxJl5xZ0sYCAq/pubhtml?gid=1733423442&single=true&widget=true&headers=false" },
+      { name: "Radiology", icon: "🩻", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQkOujPnHvQFucpVWwS38WuyG1f_eytwRLlfqIYsI8YE8UhKGMZM66K0HLcd33eaWq_tVIA2E8B4ehA/pubhtml?gid=2061802071&si[...]" },
+      { name: "Walkin Centers", icon: "🏥", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxmwA1YqURM1M0_k9c3oHJCuygZwcG3O0ELuG3dO5t4SSwwnZByr8hM3y722EftWebxJl5xZ0sYCAq/pubhtml?gid=78829612[...]" },
+      { name: "Walkin Centers ACCC", icon: "🏥", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxmwA1YqURM1M0_k9c3oHJCuygZwcG3O0ELuG3dO5t4SSwwnZByr8hM3y722EftWebxJl5xZ0sYCAq/pubhtml?gid=173[...]" },
       { name: "Lab Location", icon: "🗺️", url: "https://www.google.com/maps/d/embed?mid=1bn3GA1962mmeyrybNCUS0CrY3NsD4KI&ehbc=2E312F" },
       { name: "Log In", icon: "", url: "https://docs.google.com/spreadsheets/d/1645PXNMoE2OEHwckXl4GysVEkTmafIWrGrIirLuskrc/edit?usp=sharing" }
     ];
 
     // Elements
-    const sheetListDiv = document.getElementById('sheetList');
-    const sheetFrame = document.getElementById('sheetFrame');
-    const searchInput = document.getElementById('searchInput');
-    const sidebar = document.getElementById('sidebar');
-    const toggleBtn = document.getElementById('toggleBtn');
-    const darkModeBtn = document.getElementById('darkModeBtn');
-    const body = document.getElementById('body');
-    const loader = document.getElementById('loader');
-    const emptyState = document.getElementById('emptyState');
-    const errorState = document.getElementById('errorState');
-    const retryBtn = document.getElementById('retryBtn');
-    const currentTitle = document.getElementById('currentTitle');
-    const refreshBtn = document.getElementById('refreshBtn');
-    const openExternalBtn = document.getElementById('openExternalBtn');
+    const elements = {
+      sheetList: document.getElementById('sheetList'),
+      sheetFrame: document.getElementById('sheetFrame'),
+      searchInput: document.getElementById('searchInput'),
+      sidebar: document.getElementById('sidebar'),
+      toggleBtn: document.getElementById('toggleBtn'),
+      darkModeBtn: document.getElementById('darkModeBtn'),
+      body: document.getElementById('body'),
+      loader: document.getElementById('loader'),
+      emptyState: document.getElementById('emptyState'),
+      errorState: document.getElementById('errorState'),
+      retryBtn: document.getElementById('retryBtn'),
+      currentTitle: document.getElementById('currentTitle'),
+      refreshBtn: document.getElementById('refreshBtn'),
+      openExternalBtn: document.getElementById('openExternalBtn'),
+      userLogin: document.getElementById('userLogin'),
+      currentDateTime: document.getElementById('currentDateTime')
+    };
 
     let filteredSheets = [...sheets];
     let activeIndex = null;
     let loadTimeoutId = null;
 
+    // Update datetime every second
+    function updateDateTime() {
+      const now = new Date();
+      const year = now.getUTCFullYear();
+      const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(now.getUTCDate()).padStart(2, '0');
+      const hours = String(now.getUTCHours()).padStart(2, '0');
+      const minutes = String(now.getUTCMinutes()).padStart(2, '0');
+      const seconds = String(now.getUTCSeconds()).padStart(2, '0');
+      
+      const formattedDate = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+      elements.currentDateTime.textContent = formattedDate;
+    }
+
+    setInterval(updateDateTime, 1000);
+
     // Render buttons
     function createButtons() {
-      sheetListDiv.innerHTML = '';
+      elements.sheetList.innerHTML = '';
       filteredSheets.forEach((sheet, index) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -142,14 +177,13 @@
         if (!sheet.url) btn.classList.add('opacity-50', 'cursor-not-allowed');
         btn.setAttribute('aria-label', `Open ${sheet.name}`);
         btn.onclick = () => loadSheet(index);
-        sheetListDiv.appendChild(btn);
+        elements.sheetList.appendChild(btn);
       });
-      // Highlight active after re-render
       highlightActive();
     }
 
     function highlightActive() {
-      const buttons = sheetListDiv.querySelectorAll('button');
+      const buttons = elements.sheetList.querySelectorAll('button');
       buttons.forEach((btn, i) => {
         btn.classList.toggle('bg-teal-600', filteredSheets[i] && sheets.indexOf(filteredSheets[i]) === activeIndex);
       });
@@ -160,46 +194,40 @@
       const sheet = filteredSheets[filteredIndex];
       if (!sheet || !sheet.url) return;
 
-      // Map filtered index to original index for persistence
       activeIndex = sheets.indexOf(sheet);
       localStorage.setItem('lastSheetIndex', activeIndex);
 
-      // UI state
-      errorState.classList.add('hidden');
-      emptyState.classList.add('hidden');
-      loader.classList.remove('hidden');
-      sheetFrame.style.opacity = 0;
-      currentTitle.textContent = `${sheet.icon || '📄'} ${sheet.name}`;
-      openExternalBtn.href = sheet.url;
+      elements.errorState.classList.add('hidden');
+      elements.emptyState.classList.add('hidden');
+      elements.loader.classList.remove('hidden');
+      elements.sheetFrame.style.opacity = 0;
+      elements.currentTitle.textContent = `${sheet.icon || '📄'} ${sheet.name}`;
+      elements.openExternalBtn.href = sheet.url;
 
-      // Load with basic timeout detection
       clearTimeout(loadTimeoutId);
       loadTimeoutId = setTimeout(() => {
-        // If still loading after 12s, show error
-        if (loader && !loader.classList.contains('hidden')) {
-          loader.classList.add('hidden');
-          errorState.classList.remove('hidden');
+        if (elements.loader && !elements.loader.classList.contains('hidden')) {
+          elements.loader.classList.add('hidden');
+          elements.errorState.classList.remove('hidden');
         }
       }, 12000);
 
-      // Start load
       try {
-        sheetFrame.src = sheet.url;
+        elements.sheetFrame.src = sheet.url;
       } catch {
-        loader.classList.add('hidden');
-        errorState.classList.remove('hidden');
+        elements.loader.classList.add('hidden');
+        elements.errorState.classList.remove('hidden');
         return;
       }
 
-      sheetFrame.onload = () => {
+      elements.sheetFrame.onload = () => {
         clearTimeout(loadTimeoutId);
-        loader.classList.add('hidden');
-        errorState.classList.add('hidden');
-        sheetFrame.style.opacity = 1;
+        elements.loader.classList.add('hidden');
+        elements.errorState.classList.add('hidden');
+        elements.sheetFrame.style.opacity = 1;
       };
 
-      // Close sidebar on mobile
-      if (window.innerWidth < 768) sidebar.classList.toggle('-translate-x-full');
+      if (window.innerWidth < 768) elements.sidebar.classList.toggle('-translate-x-full');
 
       highlightActive();
     }
@@ -212,20 +240,20 @@
     }
 
     // Search
-    searchInput.addEventListener('input', () => {
-      const query = searchInput.value.toLowerCase().trim();
+    elements.searchInput.addEventListener('input', () => {
+      const query = elements.searchInput.value.toLowerCase().trim();
       filteredSheets = sheets.filter(sheet => sheet.name.toLowerCase().includes(query));
       createButtons();
     });
 
     // Sidebar toggle
-    toggleBtn.addEventListener('click', () => {
-      sidebar.classList.toggle('-translate-x-full');
+    elements.toggleBtn.addEventListener('click', () => {
+      elements.sidebar.classList.toggle('-translate-x-full');
     });
 
     // Dark mode
     function toggleDarkMode() {
-      const isDark = body.classList.toggle('dark');
+      const isDark = elements.body.classList.toggle('dark');
       localStorage.setItem('darkMode', isDark);
       updateTheme();
     }
@@ -233,37 +261,41 @@
     function updateTheme() {
       const isDark = localStorage.getItem('darkMode') === 'true';
       if (isDark) {
-        body.classList.add('dark', 'bg-gray-900', 'text-gray-200');
-        sidebar.classList.replace('bg-gray-900', 'bg-gray-800');
-        darkModeBtn.textContent = '☀️';
+        elements.body.classList.add('dark', 'bg-gray-900', 'text-gray-200');
+        elements.sidebar.classList.replace('bg-gray-900', 'bg-gray-800');
+        elements.darkModeBtn.textContent = '☀️';
       } else {
-        body.classList.remove('dark', 'bg-gray-900', 'text-gray-200');
-        sidebar.classList.replace('bg-gray-800', 'bg-gray-900');
-        darkModeBtn.textContent = '🌙';
+        elements.body.classList.remove('dark', 'bg-gray-900', 'text-gray-200');
+        elements.sidebar.classList.replace('bg-gray-800', 'bg-gray-900');
+        elements.darkModeBtn.textContent = '🌙';
       }
     }
 
-    darkModeBtn.addEventListener('click', toggleDarkMode);
+    elements.darkModeBtn.addEventListener('click', toggleDarkMode);
+    elements.refreshBtn.addEventListener('click', reloadActive);
+    elements.retryBtn?.addEventListener('click', reloadActive);
 
-    // Actions
-    refreshBtn.addEventListener('click', reloadActive);
-    retryBtn?.addEventListener('click', reloadActive);
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        elements.sidebar.classList.add('-translate-x-full');
+      }
+    });
 
-    // Init
-    sidebar.classList.add('md:translate-x-0', '-translate-x-full', 'md:static', 'absolute', 'h-full');
+    // Initialize
+    elements.sidebar.classList.add('md:translate-x-0', '-translate-x-full', 'md:static', 'absolute', 'h-full');
     createButtons();
+    updateDateTime();
 
     const lastIndex = Number(localStorage.getItem('lastSheetIndex'));
     if (!Number.isNaN(lastIndex) && sheets[lastIndex]) {
       activeIndex = lastIndex;
-      // Load from original list but map into filtered
       const idx = filteredSheets.findIndex(s => s === sheets[lastIndex]);
       if (idx >= 0) loadSheet(idx);
       else loadSheet(0);
     }
 
-    updateTheme(); // Apply saved dark mode on load
+    updateTheme();
   </script>
 </body>
 </html>
-```
