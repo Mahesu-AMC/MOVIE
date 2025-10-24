@@ -1,25 +1,174 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Knowledge Portal</title>
   <meta name="color-scheme" content="light dark" />
+
+  <!-- Preconnect & DNS prefetch to speed Google-hosted embeds -->
+  <link rel="preconnect" href="https://docs.google.com" crossorigin>
+  <link rel="preconnect" href="https://www.google.com" crossorigin>
+  <link rel="dns-prefetch" href="https://docs.google.com">
+  <link rel="dns-prefetch" href="https://www.google.com">
+
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    :root { --sidebar-width: 260px; }
+    :root { --sidebar-width: 260px; --teal-500: #14b8a6; --teal-600: #0f766e; }
+    html,body { height: 100%; }
     iframe { transition: opacity 0.25s ease-in-out; }
     .transition-all { transition: all 0.25s ease-in-out; }
-    .focus-ring:focus { outline: none; box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.5); }
+
+    /* focus ring */
+    .focus-ring:focus { outline: none; box-shadow: 0 0 0 3px rgba(13,148,136,0.35); border-radius: 6px; }
+
+    /* clearer active/focus for sheet buttons */
+    .sheet-btn[aria-current="true"] { background-color: rgba(20,184,166,0.12); }
+    .sheet-btn:focus { outline: none; box-shadow: 0 0 0 3px rgba(99,102,241,0.12); }
+
+    /* loader overlay priority */
+    #loader { z-index: 60; }
+
+    /* skeleton placeholder for iframe */
+    .skeleton {
+      background: linear-gradient(90deg, rgba(0,0,0,0.03) 0%, rgba(0,0,0,0.04) 50%, rgba(0,0,0,0.03) 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s linear infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* floating sticker (bottom-left) */
+    .kp-sticker { position: fixed; bottom: 18px; left: 18px; z-index: 70; }
+
+    /* Floating add button specifics */
+    .kp-add-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .5rem;
+      background: linear-gradient(180deg, var(--teal-500), var(--teal-600));
+      color: white;
+      border-radius: 9999px;
+      padding: 0.625rem 0.875rem;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(4, 120, 87, 0.15);
+      border: none;
+      cursor: pointer;
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+    .kp-add-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(4, 120, 87, 0.18); }
+    .kp-add-btn:active { transform: translateY(0); }
+    .kp-add-btn:focus { box-shadow: 0 0 0 4px rgba(20,184,166,0.18); outline: none; }
+
+    /* sheet row layout and delete button */
+    .sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .sheet-main {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex: 1 1 auto;
+      text-align: left;
+      background: transparent;
+      border: none;
+      padding: 0.375rem 0.25rem;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: background .12s ease, transform .08s ease;
+    }
+    .sheet-main:hover { background: rgba(255,255,255,0.02); transform: translateY(-1px); }
+
+    /* selected state */
+    .sheet-main.active {
+      background: linear-gradient(90deg, rgba(20,184,166,0.12), rgba(20,184,166,0.08));
+      box-shadow: 0 6px 18px rgba(15,118,110,0.06);
+      transform: none;
+      padding: 0.5rem 0.5rem;
+    }
+    .sheet-main .sheet-icon {
+      font-size: 1.05rem;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.03);
+      flex-shrink: 0;
+    }
+    .sheet-main.active .sheet-icon {
+      background: linear-gradient(180deg, rgba(20,184,166,0.18), rgba(16,185,129,0.06));
+      box-shadow: 0 4px 10px rgba(15,118,110,0.08);
+      font-size: 1.1rem;
+    }
+    .sheet-main .sheet-name {
+      font-size: 0.95rem;
+      color: inherit;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .sheet-main.active .sheet-name {
+      font-weight: 700;
+      color: #064e47;
+    }
+
+    /* selected badge */
+    .sheet-selected-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+      font-size: 0.72rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 999px;
+      background: rgba(6,78,71,0.06);
+      color: var(--teal-600);
+      border: 1px solid rgba(6,78,71,0.06);
+      margin-left: 8px;
+    }
+    .sheet-selected-badge svg { width: 12px; height: 12px; }
+
+    /* hide badge by default; shown only on active row JS toggles style */
+    .sheet-selected-badge.hidden { display: none; }
+
+    .sheet-delete-btn {
+      background: transparent;
+      border: none;
+      color: #ef4444; /* red-500 */
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.35rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .sheet-delete-btn:hover { background: rgba(239,68,68,0.08); }
+    .sheet-delete-btn:focus { outline: none; box-shadow: 0 0 0 3px rgba(239,68,68,0.12); }
+
+    /* accessibility helpers */
+    .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    /* Modal styles */
+    .kp-modal-backdrop { background: rgba(0,0,0,0.5); backdrop-filter: blur(2px); }
+    .kp-modal { z-index: 80; }
+    /* prevent page scroll when modal open */
+    .no-scroll { overflow: hidden !important; height: 100% !important; }
   </style>
 </head>
-
-<body class="flex h-screen bg-gray-100 text-gray-800 overflow-hidden transition-all" id="body">
+<body id="body" class="flex h-screen bg-gray-100 text-gray-800 overflow-hidden transition-all">
   <!-- Sidebar -->
   <aside id="sidebar" class="w-64 bg-gray-900 text-white flex flex-col transition-transform duration-300 z-40"
          aria-label="Sidebar navigation">
     <div class="flex items-center justify-between p-4 border-b border-gray-700">
-      <h1 class="text-xl font-semibold">KP Portal</h1>
+      <div class="flex items-center gap-3">
+        <h1 class="text-xl font-semibold">KP Portal</h1>
+        <!-- compact "Correct" badge example -->
+        <span class="inline-flex items-center gap-2 bg-teal-600 text-white px-2 py-0.5 rounded-full text-xs font-medium shadow-sm" role="status" aria-label="Correct">
+          <span>✅</span><span>Correct</span>
+        </span>
+      </div>
       <div class="flex items-center gap-2">
         <button id="darkModeBtn"
                 class="text-sm bg-gray-800 px-2 py-1 rounded hover:bg-teal-500 transition focus-ring"
@@ -30,14 +179,12 @@
     <!-- User Info Section -->
     <div class="p-4 border-b border-gray-700 bg-gray-800">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-teal-600 flex items-center justify-center">
-          <span class="text-lg">👤</span>
-        </div>
+        <button id="userContactBtn" class="w-10 h-10 rounded-full bg-teal-600 flex items-center justify-center focus-ring" aria-label="Edit user info" title="Edit user info">
+          <span id="userAvatar" class="text-lg">👤</span>
+        </button>
         <div>
           <div class="text-sm font-medium mb-1">Current User's Login:</div>
           <div class="text-sm font-bold" id="userLogin">MAHESUWARAN</div>
-          <div class="text-xs text-gray-400 mt-2">Current Date and Time (UTC):</div>
-          <div class="text-xs font-mono" id="currentDateTime">YYYY-MM-DD HH:MM:SS</div>
         </div>
       </div>
     </div>
@@ -49,25 +196,26 @@
              autocomplete="off" />
     </div>
 
-    <nav id="sheetList" class="flex-1 overflow-y-auto" aria-label="Sheet list">
+    <nav id="sheetList" class="flex-1 overflow-y-auto" aria-label="Sheet list" tabindex="0">
       <!-- Buttons dynamically generated -->
     </nav>
 
-    <div class="p-3 border-t border-gray-700 text-center text-sm text-gray-400">
-      © 2025 KP Portal
-    </div>
+ 
   </aside>
 
   <!-- Mobile toggle -->
   <button id="toggleBtn"
           class="absolute top-4 left-4 bg-teal-500 hover:bg-teal-600 text-white p-2 rounded-md md:hidden z-50 focus-ring"
-          aria-label="Toggle sidebar" title="Toggle sidebar">☰</button>
+          aria-label="Toggle sidebar" title="Toggle sidebar" aria-expanded="false">☰</button>
 
   <!-- Content -->
-  <main class="flex-1 flex flex-col transition-all">
+  <main role="main" class="flex-1 flex flex-col transition-all">
     <!-- Header -->
     <div class="flex items-center justify-between gap-2 px-4 py-3 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-      <div id="currentTitle" class="text-sm text-gray-600 dark:text-gray-300 truncate">Select a sheet to view</div>
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="currentTitle" class="text-sm text-gray-600 dark:text-gray-300 truncate">Select a sheet to view</div>
+        <div id="currentDateTime" class="text-xs text-gray-400 dark:text-gray-400 ml-3" aria-hidden="true">2025-10-24 12:57:43</div>
+      </div>
       <div class="flex items-center gap-2">
         <button id="refreshBtn"
                 class="text-sm bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-3 py-1 rounded hover:bg-teal-500 hover:text-white transition focus-ring"
@@ -79,19 +227,22 @@
     </div>
 
     <!-- Loader -->
-    <div id="loader" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
-      <div class="flex items-center gap-3 bg-white/80 dark:bg-gray-900/80 backdrop-blur px-4 py-2 rounded-md border border-gray-200 dark:border-gray-700">
-        <svg class="animate-spin h-5 w-5 text-teal-600" viewBox="0 0 24 24">
+    <div id="loader" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none" role="status" aria-live="polite">
+      <div class="flex items-center gap-3 bg-white/90 dark:bg-gray-900/90 backdrop-blur px-4 py-2 rounded-md border border-gray-200 dark:border-gray-700">
+        <svg class="animate-spin h-5 w-5 text-teal-600" viewBox="0 0 24 24" aria-hidden="true">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4A4 4 0 004 12z"/>
         </svg>
-        <span class="text-sm text-gray-700 dark:text-gray-300">Loading…</span>
+        <span class="text-sm text-gray-700 dark:text-gray-300" id="loaderText" aria-live="polite">Loading…</span>
       </div>
     </div>
 
     <!-- Iframe container -->
     <div class="relative flex-1">
-      <iframe id="sheetFrame" src="" class="flex-1 w-full h-full bg-white dark:bg-gray-800" title="Embedded content"></iframe>
+      <!-- skeleton placeholder visible while loading to improve perceived performance -->
+      <div id="iframeSkeleton" class="absolute inset-0 skeleton hidden"></div>
+
+      <iframe id="sheetFrame" src="" class="flex-1 w-full h-full bg-white dark:bg-gray-800" title="Embedded content" style="opacity:1; border: none;" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
 
       <!-- Empty state -->
       <div id="emptyState" class="absolute inset-0 flex items-center justify-center">
@@ -106,50 +257,762 @@
       <div id="errorState" class="hidden absolute inset-0 flex items-center justify-center">
         <div class="text-center max-w-sm px-6 py-8 bg-white dark:bg-gray-800 border border-red-300 dark:border-red-600 rounded-lg">
           <div class="text-4xl mb-2">⚠️</div>
-          <h2 class="text-lg font-medium text-red-700 dark:text-red-400 mb-1">Failed to load content</h2>
-          <p class="text-sm text-gray-600 dark:text-gray-300 mb-3">Try reloading the sheet or check your network.</p>
-          <button id="retryBtn"
-                  class="text-sm bg-teal-600 text-white px-3 py-1 rounded hover:bg-teal-700 transition focus-ring">Retry</button>
+          <h2 class="text-lg font-medium text-red-700 dark:text-red-400 mb-1" id="errorTitle">Failed to load content</h2>
+          <p class="text-sm text-gray-600 dark:text-gray-300 mb-3" id="errorMessage">Try reloading the sheet or check your network.</p>
+          <div class="flex items-center justify-center gap-2">
+            <button id="retryBtn"
+                    class="text-sm bg-teal-600 text-white px-3 py-1 rounded hover:bg-teal-700 transition focus-ring">Retry</button>
+            <a id="openAltBtn" class="text-sm bg-gray-200 text-gray-800 px-3 py-1 rounded hover:bg-gray-300 transition focus-ring" target="_blank" rel="noopener noreferrer">Open externally</a>
+          </div>
         </div>
       </div>
     </div>
   </main>
 
+  <!-- Modal: Ask for Name & Gender -->
+  <div id="userModalBackdrop" class="hidden fixed inset-0 flex items-center justify-center kp-modal-backdrop kp-modal" aria-hidden="true">
+    <div role="dialog" aria-modal="true" aria-labelledby="userModalTitle" class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full mx-4">
+      <div class="p-6">
+        <h2 id="userModalTitle" class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">Tell us about you</h2>
+        <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">Please enter your name and select your gender — this will appear in the User Info section.</p>
+
+        <form id="userModalForm" class="space-y-4">
+          <div>
+            <label for="kpName" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Full name</label>
+            <input id="kpName" name="kpName" type="text" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 focus:ring-teal-500 focus:border-teal-500" />
+          </div>
+
+          <fieldset>
+            <legend class="text-sm font-medium text-gray-700 dark:text-gray-200">Gender</legend>
+            <div class="mt-2 flex items-center gap-3">
+              <label class="inline-flex items-center gap-2">
+                <input type="radio" name="kpGender" value="male" required />
+                <span>Male</span>
+              </label>
+              <label class="inline-flex items-center gap-2">
+                <input type="radio" name="kpGender" value="female" />
+                <span>Female</span>
+              </label>
+              <label class="inline-flex items-center gap-2">
+                <input type="radio" name="kpGender" value="other" />
+                <span>Other</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="flex items-center justify-end gap-2 pt-3">
+            <button type="submit" id="userModalSave" class="bg-teal-600 text-white px-4 py-2 rounded hover:bg-teal-700 focus-ring">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add New Sheet -->
+  <div id="addSheetModal" class="hidden fixed inset-0 flex items-center justify-center kp-modal-backdrop kp-modal" aria-hidden="true">
+    <div role="dialog" aria-modal="true" aria-labelledby="addSheetTitle" class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-lg w-full mx-4">
+      <div class="p-6">
+        <h2 id="addSheetTitle" class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">Add a new sheet</h2>
+        <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">Provide a name and URL for the sheet. You can optionally supply an emoji/icon. IDs are auto-generated.</p>
+
+        <form id="addSheetForm" class="space-y-4">
+          <div>
+            <label for="sheetName" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Sheet name</label>
+            <input id="sheetName" name="sheetName" type="text" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 focus:ring-teal-500 focus:border-teal-500" />
+          </div>
+
+          <div>
+            <label for="sheetUrl" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Sheet URL</label>
+            <input id="sheetUrl" name="sheetUrl" type="url" required placeholder="https://docs.google.com/..." class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 focus:ring-teal-500 focus:border-teal-500" />
+          </div>
+
+          <div>
+            <label for="sheetIcon" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Icon (emoji, optional)</label>
+            <input id="sheetIcon" name="sheetIcon" type="text" maxlength="4" placeholder="📄" class="mt-1 block w-24 rounded-md border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 focus:ring-teal-500 focus:border-teal-500" />
+          </div>
+
+          <div class="flex items-center gap-3">
+            <label class="inline-flex items-center gap-2">
+              <input id="openAfterAdd" type="checkbox" />
+              <span class="text-sm text-gray-700 dark:text-gray-200">Open after adding</span>
+            </label>
+            <span class="text-xs text-gray-500 dark:text-gray-400">IDs are generated from the name; duplicates get numeric suffixes.</span>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3">
+            <button type="button" id="addSheetCancel" class="text-sm px-3 py-1 rounded bg-gray-100 dark:bg-gray-700 hover:bg-gray-200">Cancel</button>
+            <button type="submit" id="addSheetSave" class="bg-teal-600 text-white px-4 py-2 rounded hover:bg-teal-700 focus-ring">Add Sheet</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating add button (restored, placed bottom-left) -->
+  <div class="kp-sticker" aria-hidden="false">
+    <button id="addSheetBtn" class="kp-add-btn focus-ring" aria-label="Add new sheet" title="Add new sheet">
+      <span class="text-lg" aria-hidden="true">＋</span>
+      <span class="hidden sm:inline">Add Sheet</span>
+    </button>
+  </div>
+
   <script>
-    // Data
-    const sheets = [
-      { name: "Radiology", icon: "🩻", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQkOujPnHvQFucpVWwS38WuyG1f_eytwRLlfqIYsI8YE8UhKGMZM66K0HLcd33eaWq_tVIA2E8B4ehA/pubhtml?gid=2061802071&si[...]" },
-      { name: "Walkin Centers", icon: "🏥", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxmwA1YqURM1M0_k9c3oHJCuygZwcG3O0ELuG3dO5t4SSwwnZByr8hM3y722EftWebxJl5xZ0sYCAq/pubhtml?gid=78829612[...]" },
-      { name: "Walkin Centers ACCC", icon: "🏥", url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxmwA1YqURM1M0_k9c3oHJCuygZwcG3O0ELuG3dO5t4SSwwnZByr8hM3y722EftWebxJl5xZ0sYCAq/pubhtml?gid=173[...]" },
-      { name: "Lab Location", icon: "🗺️", url: "https://www.google.com/maps/d/embed?mid=1bn3GA1962mmeyrybNCUS0CrY3NsD4KI&ehbc=2E312F" },
-      { name: "Log In", icon: "", url: "https://docs.google.com/spreadsheets/d/1645PXNMoE2OEHwckXl4GysVEkTmafIWrGrIirLuskrc/edit?usp=sharing" }
+    /******************************************************************
+     * Knowledge Portal - Improved selection design
+     * - Enhanced visual for selected sheet (active state + badge)
+     * - Accessible focus states kept
+     * - Existing behavior preserved (add, delete, hide builtins)
+     ******************************************************************/
+
+    // Base built-in sheets (unchanged)
+    const baseSheets = [
+      { id: 'radiology',     name: "Radiology",       icon: "🩻", url: "https://docs.google.com/spreadsheets/d/1_LRBAtu7YglHSHJxJ1r_r487KOQXwmmo0HbFcQomuag/edit?usp=sharing" },
+      { id: 'walkin',        name: "Walkin Centers",  icon: "🏥", url: "https://docs.google.com/spreadsheets/d/1GwCCAT3qQL9HL_x29c7PdJjKNjdvND-ZVzy6fik8Xa8/edit?usp=sharing" },
+      { id: 'revenue',       name: "Revenue",         icon: "💰", url: "https://docs.google.com/spreadsheets/d/1i2HLa0g54UXfSZzWfwwXqwATzuoldeer0if0bFrY3SM/edit?usp=sharing" },
+      { id: 'lab-loc',       name: "Lab Location",    icon: "📍", url: "https://www.google.com/maps/d/embed?mid=1bn3GA1962mmeyrybNCUS0CrY3NsD4KI&ehbc=2E312F" },
+      { id: 'login',         name: "Log In",          icon: "🔐", url: "https://docs.google.com/spreadsheets/d/1645PXNMoE2OEHwckXl4GysVEkTmafIWrGrIirLuskrc/edit?usp=sharing" },
+      { id: 'revenue-form',  name: "Revenue Form",    icon: "📝", url: "https://docs.google.com/forms/d/e/1FAIpQLScTJEMWRG1YiKRiZJjhimitC6CfMHFRhG_pZjaGCVuufmyZ-A/viewform" }
     ];
+
+    const legacyIdMap = {
+      'revanue': 'revenue',
+      'revanue-form': 'revenue-form'
+    };
 
     // Elements
     const elements = {
       sheetList: document.getElementById('sheetList'),
       sheetFrame: document.getElementById('sheetFrame'),
+      iframeSkeleton: document.getElementById('iframeSkeleton'),
       searchInput: document.getElementById('searchInput'),
       sidebar: document.getElementById('sidebar'),
       toggleBtn: document.getElementById('toggleBtn'),
       darkModeBtn: document.getElementById('darkModeBtn'),
+      addSheetBtn: document.getElementById('addSheetBtn'),
       body: document.getElementById('body'),
       loader: document.getElementById('loader'),
+      loaderText: document.getElementById('loaderText'),
       emptyState: document.getElementById('emptyState'),
       errorState: document.getElementById('errorState'),
       retryBtn: document.getElementById('retryBtn'),
       currentTitle: document.getElementById('currentTitle'),
       refreshBtn: document.getElementById('refreshBtn'),
       openExternalBtn: document.getElementById('openExternalBtn'),
+      openAltBtn: document.getElementById('openAltBtn'),
       userLogin: document.getElementById('userLogin'),
-      currentDateTime: document.getElementById('currentDateTime')
+      userAvatar: document.getElementById('userAvatar'),
+      userContactBtn: document.getElementById('userContactBtn'),
+      currentDateTime: document.getElementById('currentDateTime'),
+      errorTitle: document.getElementById('errorTitle'),
+      errorMessage: document.getElementById('errorMessage'),
+
+      userModalBackdrop: document.getElementById('userModalBackdrop'),
+      userModalForm: document.getElementById('userModalForm'),
+      kpNameInput: document.getElementById('kpName'),
+
+      addSheetModal: document.getElementById('addSheetModal'),
+      addSheetForm: document.getElementById('addSheetForm'),
+      sheetNameInput: document.getElementById('sheetName'),
+      sheetUrlInput: document.getElementById('sheetUrl'),
+      sheetIconInput: document.getElementById('sheetIcon'),
+      openAfterAddCheckbox: document.getElementById('openAfterAdd'),
+      addSheetCancel: document.getElementById('addSheetCancel'),
     };
 
-    let filteredSheets = [...sheets];
-    let activeIndex = null;
-    let loadTimeoutId = null;
+    // Load session-provided login if available
+    try {
+      const session = window.KP_SESSION || {};
+      if (!localStorage.getItem('kp_name') && session.login) {
+        localStorage.setItem('kp_name', session.login);
+      }
+      if (!localStorage.getItem('kp_gender') && session.gender) {
+        localStorage.setItem('kp_gender', session.gender);
+      }
+    } catch (e) { /* ignore */ }
 
-    // Update datetime every second
+    // Custom sheets management (persisted)
+    const CUSTOM_SHEETS_KEY = 'kp_custom_sheets';
+    const HIDDEN_SHEETS_KEY = 'kp_hidden_sheets';
+
+    function loadCustomSheets() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_SHEETS_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        // ensure minimal shape
+        return parsed.filter(s => s && s.id && s.name && s.url).map(s => ({
+          id: String(s.id),
+          name: String(s.name),
+          url: String(s.url),
+          icon: s.icon || '📄'
+        }));
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveCustomSheets(list) {
+      localStorage.setItem(CUSTOM_SHEETS_KEY, JSON.stringify(list));
+    }
+
+    function loadHiddenSheetIds() {
+      try {
+        const raw = localStorage.getItem(HIDDEN_SHEETS_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map(String);
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHiddenSheetIds(list) {
+      localStorage.setItem(HIDDEN_SHEETS_KEY, JSON.stringify(list));
+    }
+
+    // Merge base and custom sheets into runtime list, excluding hidden
+    let sheets = [];
+    let filteredSheets = [];
+    function refreshSheetsFromStorage() {
+      const custom = loadCustomSheets();
+      const hidden = new Set(loadHiddenSheetIds());
+      // Merge: base first, then custom (custom can override id if they choose)
+      let runtime = [...baseSheets];
+      const byId = new Map(runtime.map(s => [s.id, s]));
+      custom.forEach(s => byId.set(s.id, s));
+      runtime = Array.from(byId.values());
+      // filter out hidden ids
+      sheets = runtime.filter(s => !hidden.has(s.id));
+      filteredSheets = [...sheets];
+    }
+
+    // Initialize
+    refreshSheetsFromStorage();
+
+    // Utility: slugify to generate stable id from name
+    function slugifyName(name) {
+      const base = name.toLowerCase().trim()
+        .replace(/['"]/g, '')
+        .replace(/\s+/g, '-')
+        .replace(/[^a-z0-9-_]/g, '');
+      let id = base || 'sheet';
+      // if id exists, append numeric suffix
+      let suffix = 0;
+      const exists = () => sheets.some(s => s.id === id) || loadCustomSheets().some(s => s.id === id) || baseSheets.some(s => s.id === id);
+      while (exists()) {
+        suffix += 1;
+        id = `${base}-${suffix}`;
+      }
+      return id;
+    }
+
+    // User UI management (name & gender)
+    function updateUserUI() {
+      const name = localStorage.getItem('kp_name') || 'Unknown';
+      const gender = localStorage.getItem('kp_gender') || 'unspecified';
+      elements.userLogin.textContent = name;
+      let icon = '👤';
+      if (gender === 'male') icon = '👨';
+      else if (gender === 'female') icon = '👩';
+      else if (gender === 'other') icon = '⚧';
+      elements.userAvatar.textContent = icon;
+    }
+
+    // Modal helpers for user info (existing)
+    function openUserModal() {
+      const savedName = localStorage.getItem('kp_name') || '';
+      const savedGender = localStorage.getItem('kp_gender') || '';
+      elements.kpNameInput.value = savedName;
+      const radios = document.getElementsByName('kpGender');
+      radios.forEach(r => { r.checked = (r.value === savedGender); });
+      elements.userModalBackdrop.classList.remove('hidden');
+      elements.userModalBackdrop.setAttribute('aria-hidden', 'false');
+      document.documentElement.classList.add('no-scroll');
+      document.body.classList.add('no-scroll');
+      setTimeout(() => elements.kpNameInput.focus(), 10);
+    }
+    function closeUserModal() {
+      elements.userModalBackdrop.classList.add('hidden');
+      elements.userModalBackdrop.setAttribute('aria-hidden', 'true');
+      document.documentElement.classList.remove('no-scroll');
+      document.body.classList.remove('no-scroll');
+    }
+
+    function ensureUserInfo() {
+      const name = localStorage.getItem('kp_name');
+      const gender = localStorage.getItem('kp_gender');
+      if (!name || !gender) openUserModal();
+      else updateUserUI();
+    }
+
+    // Add Sheet modal helpers
+    function openAddSheetModal() {
+      // reset fields
+      elements.sheetNameInput.value = '';
+      elements.sheetUrlInput.value = '';
+      elements.sheetIconInput.value = '';
+      elements.openAfterAddCheckbox.checked = true;
+      elements.addSheetModal.classList.remove('hidden');
+      elements.addSheetModal.setAttribute('aria-hidden', 'false');
+      document.documentElement.classList.add('no-scroll');
+      document.body.classList.add('no-scroll');
+      setTimeout(() => elements.sheetNameInput.focus(), 10);
+    }
+    function closeAddSheetModal() {
+      elements.addSheetModal.classList.add('hidden');
+      elements.addSheetModal.setAttribute('aria-hidden', 'true');
+      document.documentElement.classList.remove('no-scroll');
+      document.body.classList.remove('no-scroll');
+    }
+
+    // Create the dynamic buttons for sheets (with delete + selection UI)
+    function createButtons() {
+      elements.sheetList.innerHTML = '';
+      filteredSheets.forEach((sheet) => {
+        const row = document.createElement('div');
+        row.className = "w-full px-3 py-2 border-b border-gray-700 transition text-sm";
+
+        const container = document.createElement('div');
+        container.className = 'sheet-row';
+
+        // main clickable area
+        const mainBtn = document.createElement('button');
+        mainBtn.type = 'button';
+        mainBtn.className = "sheet-main text-sm focus-ring";
+        mainBtn.setAttribute('aria-label', `Open ${sheet.name}`);
+        mainBtn.setAttribute('data-id', sheet.id);
+        // content elements
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'sheet-icon';
+        iconSpan.textContent = sheet.icon || '📄';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'sheet-name';
+        nameSpan.textContent = sheet.name;
+
+        // selected badge (hidden by default)
+        const badge = document.createElement('span');
+        badge.className = 'sheet-selected-badge hidden';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.innerHTML = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Selected</span>`;
+
+        mainBtn.appendChild(iconSpan);
+        mainBtn.appendChild(nameSpan);
+        mainBtn.appendChild(badge);
+
+        mainBtn.setAttribute('aria-pressed', activeId === sheet.id ? 'true' : 'false');
+        if (activeId === sheet.id) mainBtn.classList.add('active');
+
+        mainBtn.addEventListener('click', () => loadSheetById(sheet.id));
+
+        // delete button
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'sheet-delete-btn focus-ring';
+        delBtn.setAttribute('aria-label', `Delete ${sheet.name}`);
+        delBtn.setAttribute('title', `Delete ${sheet.name}`);
+        delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M3 6h18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 6v14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 11v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteSheet(sheet.id, sheet.name);
+        });
+
+        container.appendChild(mainBtn);
+        container.appendChild(delBtn);
+        row.appendChild(container);
+        elements.sheetList.appendChild(row);
+      });
+      highlightActive();
+    }
+
+    function highlightActive() {
+      const buttons = elements.sheetList.querySelectorAll('button.sheet-main');
+      buttons.forEach((btn) => {
+        const id = btn.getAttribute('data-id');
+        const isActive = id === activeId;
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        if (isActive) {
+          btn.classList.add('active');
+          const badge = btn.querySelector('.sheet-selected-badge');
+          if (badge) badge.classList.remove('hidden');
+        } else {
+          btn.classList.remove('active');
+          const badge = btn.querySelector('.sheet-selected-badge');
+          if (badge) badge.classList.add('hidden');
+        }
+      });
+    }
+
+    // Show/Hide skeleton
+    function showSkeleton(show) {
+      if (!elements.iframeSkeleton) return;
+      elements.iframeSkeleton.classList.toggle('hidden', !show);
+    }
+
+    // Show error
+    function showError(title, message, allowOpenExternal = false) {
+      elements.errorTitle.textContent = title;
+      elements.errorMessage.textContent = message;
+      elements.errorState.classList.remove('hidden');
+      elements.openAltBtn.classList.toggle('hidden', !allowOpenExternal);
+      elements.openExternalBtn.href = elements.openAltBtn.href = sheetById(activeId)?.url || '#';
+    }
+
+    // Utility: find sheet by id
+    function sheetById(id) {
+      return sheets.find(s => s.id === id);
+    }
+
+    // Iframe load logic
+    let activeId = null;
+    let loadTimeoutId = null;
+    let loadInProgress = false;
+
+    function loadSheetById(id) {
+      const sheet = sheetById(id);
+      if (!sheet || !sheet.url) return;
+
+      activeId = id;
+      localStorage.setItem('lastSheetId', activeId);
+
+      elements.errorState.classList.add('hidden');
+      elements.emptyState.classList.add('hidden');
+      elements.loader.classList.remove('hidden');
+      elements.sheetFrame.style.opacity = 0;
+      showSkeleton(true);
+      elements.currentTitle.textContent = `${sheet.icon || '📄'} ${sheet.name}`;
+      elements.openExternalBtn.href = sheet.url;
+      elements.openAltBtn.href = sheet.url;
+
+      highlightActive();
+
+      if (loadTimeoutId) {
+        clearTimeout(loadTimeoutId);
+        loadTimeoutId = null;
+      }
+
+      loadInProgress = true;
+      elements.loaderText.textContent = 'Loading…';
+      loadTimeoutId = setTimeout(() => {
+        if (loadInProgress) {
+          elements.loader.classList.add('hidden');
+          showSkeleton(false);
+          showError('Embed blocked or slow', 'This content may not be embeddable (X-Frame-Options/CSP) or the network is slow. Try opening externally.', true);
+        }
+      }, 12000);
+
+      elements.sheetFrame.onload = () => {
+        loadInProgress = false;
+        clearTimeout(loadTimeoutId);
+        loadTimeoutId = null;
+        elements.loader.classList.add('hidden');
+        elements.errorState.classList.add('hidden');
+        elements.sheetFrame.style.opacity = 1;
+        showSkeleton(false);
+      };
+
+      elements.sheetFrame.onerror = () => {
+        loadInProgress = false;
+        clearTimeout(loadTimeoutId);
+        loadTimeoutId = null;
+        elements.loader.classList.add('hidden');
+        showSkeleton(false);
+        showError('Failed to load', 'The embed failed to load; you can retry or open it externally.', true);
+      };
+
+      try {
+        elements.sheetFrame.src = 'about:blank';
+        setTimeout(() => {
+          elements.sheetFrame.src = sheet.url;
+        }, 30);
+      } catch (err) {
+        clearTimeout(loadTimeoutId);
+        loadInProgress = false;
+        elements.loader.classList.add('hidden');
+        showSkeleton(false);
+        showError('Invalid URL', 'The sheet URL appears invalid.', true);
+      }
+
+      if (window.innerWidth < 768) toggleSidebar(false);
+    }
+
+    function reloadActive() {
+      if (!activeId) return;
+      const sheet = sheetById(activeId);
+      if (!sheet || !sheet.url) return;
+      try {
+        elements.sheetFrame.src = 'about:blank';
+        showSkeleton(true);
+        elements.loader.classList.remove('hidden');
+        elements.sheetFrame.style.opacity = 0;
+        setTimeout(() => {
+          elements.sheetFrame.src = sheet.url;
+        }, 50);
+      } catch (err) {
+        loadSheetById(activeId);
+      }
+    }
+
+    // Delete handling: removes custom, hides built-in
+    function deleteSheet(id, name) {
+      // Ask for confirmation
+      const isBuiltIn = baseSheets.some(s => s.id === id);
+      const promptMsg = isBuiltIn
+        ? `"${name}" is a built-in sheet. Delete will hide it from the sidebar (keeps code intact). Proceed?`
+        : `Delete "${name}"? This will remove the custom sheet permanently. Proceed?`;
+
+      if (!confirm(promptMsg)) return;
+
+      if (isBuiltIn) {
+        // add to hidden list
+        const hidden = new Set(loadHiddenSheetIds());
+        hidden.add(id);
+        saveHiddenSheetIds(Array.from(hidden));
+        // if active -> clear
+        if (activeId === id) {
+          activeId = null;
+          localStorage.removeItem('lastSheetId');
+          elements.sheetFrame.src = 'about:blank';
+          elements.emptyState.classList.remove('hidden');
+        }
+        refreshSheetsFromStorage();
+        createButtons();
+        return;
+      }
+
+      // custom sheet removal
+      const custom = loadCustomSheets();
+      const updated = custom.filter(s => s.id !== id);
+      saveCustomSheets(updated);
+      // if active -> clear
+      if (activeId === id) {
+        activeId = null;
+        localStorage.removeItem('lastSheetId');
+        elements.sheetFrame.src = 'about:blank';
+        elements.emptyState.classList.remove('hidden');
+      }
+      refreshSheetsFromStorage();
+      createButtons();
+    }
+
+    // Debounce utility
+    function debounce(fn, wait) {
+      let t = null;
+      return function(...args) {
+        if (t) clearTimeout(t);
+        t = setTimeout(() => {
+          fn.apply(this, args);
+          t = null;
+        }, wait);
+      };
+    }
+
+    // Search handling
+    elements.searchInput.addEventListener('input', debounce(() => {
+      const query = elements.searchInput.value.toLowerCase().trim();
+      filteredSheets = sheets.filter(sheet => sheet.name.toLowerCase().includes(query));
+      createButtons();
+      scrollActiveIntoView();
+    }, 150));
+
+    // Sidebar toggle
+    function toggleSidebar(open) {
+      const isCurrentlyOpen = !elements.sidebar.classList.contains('-translate-x-full');
+      const shouldBeOpen = open === undefined ? !isCurrentlyOpen : open;
+      if (shouldBeOpen) {
+        elements.sidebar.classList.remove('-translate-x-full');
+        elements.toggleBtn.setAttribute('aria-expanded', 'true');
+        const firstBtn = elements.sheetList.querySelector('button.sheet-main');
+        if (firstBtn) firstBtn.focus();
+      } else {
+        elements.sidebar.classList.add('-translate-x-full');
+        elements.toggleBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+    elements.toggleBtn.addEventListener('click', () => toggleSidebar());
+
+    // Dark mode
+    function applyTheme(isDark) {
+      if (isDark) {
+        elements.body.classList.add('dark', 'bg-gray-900', 'text-gray-200');
+        elements.body.classList.remove('bg-gray-100', 'text-gray-800');
+        elements.sidebar.classList.remove('bg-gray-900');
+        elements.sidebar.classList.add('bg-gray-800');
+        elements.darkModeBtn.textContent = '☀️';
+        localStorage.setItem('darkMode', 'true');
+      } else {
+        elements.body.classList.remove('dark', 'bg-gray-900', 'text-gray-200');
+        elements.body.classList.add('bg-gray-100', 'text-gray-800');
+        elements.sidebar.classList.remove('bg-gray-800');
+        elements.sidebar.classList.add('bg-gray-900');
+        elements.darkModeBtn.textContent = '🌙';
+        localStorage.setItem('darkMode', 'false');
+      }
+    }
+    function toggleDarkMode() {
+      const current = localStorage.getItem('darkMode') === 'true';
+      applyTheme(!current);
+    }
+    elements.darkModeBtn.addEventListener('click', toggleDarkMode);
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      const activeEl = document.activeElement;
+      const inSearch = activeEl === elements.searchInput;
+
+      if (e.key === 'Escape') {
+        toggleSidebar(false);
+        elements.searchInput.blur();
+      }
+
+      if (!inSearch && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        const buttons = Array.from(elements.sheetList.querySelectorAll('button.sheet-main'));
+        if (!buttons.length) return;
+        e.preventDefault();
+        let idx = buttons.findIndex(b => b === document.activeElement);
+        if (idx === -1) {
+          idx = buttons.findIndex(b => b.getAttribute('data-id') === activeId);
+          if (idx === -1) idx = e.key === 'ArrowDown' ? 0 : buttons.length - 1;
+        } else {
+          idx = e.key === 'ArrowDown' ? Math.min(buttons.length - 1, idx + 1) : Math.max(0, idx - 1);
+        }
+        buttons[idx].focus();
+      } else if (!inSearch && e.key === 'Enter') {
+        if (document.activeElement && document.activeElement.matches('button.sheet-main')) {
+          document.activeElement.click();
+        }
+      }
+    });
+
+    // Retry & open externally actions
+    elements.retryBtn.addEventListener('click', () => reloadActive());
+    elements.openAltBtn.addEventListener('click', (e) => {
+      const sheet = sheetById(activeId);
+      if (sheet?.url) {
+        window.open(sheet.url, '_blank', 'noopener');
+      } else {
+        e.preventDefault();
+      }
+    });
+    elements.openExternalBtn.addEventListener('click', (e) => {
+      const sheet = sheetById(activeId);
+      if (!sheet?.url) e.preventDefault();
+    });
+
+    elements.refreshBtn.addEventListener('click', () => reloadActive());
+
+    // Scroll active into view
+    function scrollActiveIntoView() {
+      const activeBtn = elements.sheetList.querySelector(`button[data-id="${activeId}"]`);
+      if (activeBtn) activeBtn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    // Sidebar classes init
+    function initSidebarClasses() {
+      elements.sidebar.classList.add('md:translate-x-0', '-translate-x-full', 'md:static', 'absolute', 'h-full');
+      if (window.innerWidth >= 768) {
+        elements.sidebar.classList.remove('-translate-x-full');
+        elements.toggleBtn.setAttribute('aria-expanded', 'true');
+      } else {
+        elements.toggleBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    // Restore last sheet (with legacy map)
+    function restoreLastSheet() {
+      const lastRaw = localStorage.getItem('lastSheetId');
+      if (!lastRaw) return;
+      const migrated = legacyIdMap[lastRaw] || lastRaw;
+      if (sheets.some(s => s.id === migrated)) {
+        activeId = migrated;
+        const inFiltered = filteredSheets.some(s => s.id === activeId);
+        if (inFiltered) loadSheetById(activeId);
+        else {
+          highlightActive();
+          scrollActiveIntoView();
+        }
+      } else {
+        localStorage.removeItem('lastSheetId');
+      }
+    }
+
+    // Prewarm helper
+    function prewarmHost(url) {
+      try {
+        const u = new URL(url);
+        const origin = u.origin;
+        fetch(origin, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+        const img = new Image();
+        img.src = origin + '/favicon.ico?pw=' + Date.now();
+      } catch (err) {}
+    }
+
+    // Add Sheet modal handlers: create new sheet and persist
+    elements.addSheetBtn.addEventListener('click', () => openAddSheetModal());
+    elements.addSheetCancel.addEventListener('click', () => closeAddSheetModal());
+
+    elements.addSheetForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = elements.sheetNameInput.value.trim();
+      const url = elements.sheetUrlInput.value.trim();
+      let icon = elements.sheetIconInput.value.trim() || '📄';
+      const openAfter = elements.openAfterAddCheckbox.checked;
+
+      if (!name) {
+        elements.sheetNameInput.focus();
+        return;
+      }
+      if (!url) {
+        elements.sheetUrlInput.focus();
+        return;
+      }
+      // basic URL validation
+      try {
+        new URL(url);
+      } catch (err) {
+        alert('Please provide a valid URL.');
+        elements.sheetUrlInput.focus();
+        return;
+      }
+
+      // regenerate current sheets from storage to avoid race
+      refreshSheetsFromStorage();
+
+      // generate stable id
+      let id = slugifyName(name);
+      // if icon is more than one char (user may paste emoji) keep first grapheme-ish
+      if (icon.length > 2) icon = icon.slice(0, 2);
+
+      const newSheet = { id, name, url, icon };
+      // Save into custom list (persisted)
+      const custom = loadCustomSheets();
+      custom.push(newSheet);
+      saveCustomSheets(custom);
+
+      // refresh runtime list and UI
+      refreshSheetsFromStorage();
+      createButtons();
+
+      // optionally open
+      if (openAfter) {
+        loadSheetById(id);
+      }
+
+      closeAddSheetModal();
+    });
+
+    // Accessibility niceties (backdrop click)
+    elements.addSheetModal.addEventListener('click', (e) => {
+      if (e.target === elements.addSheetModal) {
+        // don't close: require explicit cancel/submit to avoid losing required info
+        elements.sheetNameInput.focus();
+      }
+    });
+
+    // Date/time update
     function updateDateTime() {
       const now = new Date();
       const year = now.getUTCFullYear();
@@ -158,144 +1021,49 @@
       const hours = String(now.getUTCHours()).padStart(2, '0');
       const minutes = String(now.getUTCMinutes()).padStart(2, '0');
       const seconds = String(now.getUTCSeconds()).padStart(2, '0');
-      
       const formattedDate = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
-      elements.currentDateTime.textContent = formattedDate;
+      if (elements.currentDateTime) elements.currentDateTime.textContent = formattedDate;
     }
-
+    try { if (elements.currentDateTime) elements.currentDateTime.textContent = "2025-10-24 12:57:43"; } catch(e){}
     setInterval(updateDateTime, 1000);
 
-    // Render buttons
-    function createButtons() {
-      elements.sheetList.innerHTML = '';
-      filteredSheets.forEach((sheet, index) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = "w-full text-left px-4 py-3 border-b border-gray-700 hover:bg-gray-800 transition text-sm focus-ring flex items-center gap-2";
-        btn.innerHTML = `<span aria-hidden="true">${sheet.icon || '📄'}</span><span>${sheet.name}</span>`;
-        btn.disabled = !sheet.url;
-        if (!sheet.url) btn.classList.add('opacity-50', 'cursor-not-allowed');
-        btn.setAttribute('aria-label', `Open ${sheet.name}`);
-        btn.onclick = () => loadSheet(index);
-        elements.sheetList.appendChild(btn);
-      });
-      highlightActive();
-    }
-
-    function highlightActive() {
-      const buttons = elements.sheetList.querySelectorAll('button');
-      buttons.forEach((btn, i) => {
-        btn.classList.toggle('bg-teal-600', filteredSheets[i] && sheets.indexOf(filteredSheets[i]) === activeIndex);
-      });
-    }
-
-    // Load sheet
-    function loadSheet(filteredIndex) {
-      const sheet = filteredSheets[filteredIndex];
-      if (!sheet || !sheet.url) return;
-
-      activeIndex = sheets.indexOf(sheet);
-      localStorage.setItem('lastSheetIndex', activeIndex);
-
-      elements.errorState.classList.add('hidden');
-      elements.emptyState.classList.add('hidden');
-      elements.loader.classList.remove('hidden');
-      elements.sheetFrame.style.opacity = 0;
-      elements.currentTitle.textContent = `${sheet.icon || '📄'} ${sheet.name}`;
-      elements.openExternalBtn.href = sheet.url;
-
-      clearTimeout(loadTimeoutId);
-      loadTimeoutId = setTimeout(() => {
-        if (elements.loader && !elements.loader.classList.contains('hidden')) {
-          elements.loader.classList.add('hidden');
-          elements.errorState.classList.remove('hidden');
-        }
-      }, 12000);
-
-      try {
-        elements.sheetFrame.src = sheet.url;
-      } catch {
-        elements.loader.classList.add('hidden');
-        elements.errorState.classList.remove('hidden');
-        return;
-      }
-
-      elements.sheetFrame.onload = () => {
-        clearTimeout(loadTimeoutId);
-        elements.loader.classList.add('hidden');
-        elements.errorState.classList.add('hidden');
-        elements.sheetFrame.style.opacity = 1;
-      };
-
-      if (window.innerWidth < 768) elements.sidebar.classList.toggle('-translate-x-full');
-
-      highlightActive();
-    }
-
-    function reloadActive() {
-      if (activeIndex == null || !sheets[activeIndex]?.url) return;
-      const activeInFiltered = filteredSheets.findIndex(s => s === sheets[activeIndex]);
-      if (activeInFiltered >= 0) loadSheet(activeInFiltered);
-      else loadSheet(filteredSheets.findIndex(s => s.name === sheets[activeIndex].name));
-    }
-
-    // Search
-    elements.searchInput.addEventListener('input', () => {
-      const query = elements.searchInput.value.toLowerCase().trim();
-      filteredSheets = sheets.filter(sheet => sheet.name.toLowerCase().includes(query));
-      createButtons();
-    });
-
-    // Sidebar toggle
-    elements.toggleBtn.addEventListener('click', () => {
-      elements.sidebar.classList.toggle('-translate-x-full');
-    });
-
-    // Dark mode
-    function toggleDarkMode() {
-      const isDark = elements.body.classList.toggle('dark');
-      localStorage.setItem('darkMode', isDark);
-      updateTheme();
-    }
-
-    function updateTheme() {
-      const isDark = localStorage.getItem('darkMode') === 'true';
-      if (isDark) {
-        elements.body.classList.add('dark', 'bg-gray-900', 'text-gray-200');
-        elements.sidebar.classList.replace('bg-gray-900', 'bg-gray-800');
-        elements.darkModeBtn.textContent = '☀️';
-      } else {
-        elements.body.classList.remove('dark', 'bg-gray-900', 'text-gray-200');
-        elements.sidebar.classList.replace('bg-gray-800', 'bg-gray-900');
-        elements.darkModeBtn.textContent = '🌙';
-      }
-    }
-
-    elements.darkModeBtn.addEventListener('click', toggleDarkMode);
-    elements.refreshBtn.addEventListener('click', reloadActive);
-    elements.retryBtn?.addEventListener('click', reloadActive);
-
-    // Keyboard shortcuts
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        elements.sidebar.classList.add('-translate-x-full');
-      }
-    });
-
-    // Initialize
-    elements.sidebar.classList.add('md:translate-x-0', '-translate-x-full', 'md:static', 'absolute', 'h-full');
+    // Initialize: UI, buttons, theme, sheets, user info
+    updateUserUI();
     createButtons();
-    updateDateTime();
+    initSidebarClasses();
+    restoreLastSheet();
+    elements.loader.classList.add('hidden');
+    elements.errorState.classList.add('hidden');
+    showSkeleton(false);
+    const storedTheme = localStorage.getItem('darkMode') === 'true';
+    applyTheme(storedTheme);
 
-    const lastIndex = Number(localStorage.getItem('lastSheetIndex'));
-    if (!Number.isNaN(lastIndex) && sheets[lastIndex]) {
-      activeIndex = lastIndex;
-      const idx = filteredSheets.findIndex(s => s === sheets[lastIndex]);
-      if (idx >= 0) loadSheet(idx);
-      else loadSheet(0);
-    }
+    // Prewarm popular hosts on page load
+    window.addEventListener('load', () => {
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(() => {
+          prewarmHost('https://docs.google.com');
+          prewarmHost('https://www.google.com');
+        }, { timeout: 3000 });
+      } else {		
+        setTimeout(() => {
+          prewarmHost('https://docs.google.com');
+          prewarmHost('https://www.google.com');
+        }, 1000);
+      }
+      ensureUserInfo();
+    });
 
-    updateTheme();
+    // Window resize handler (responsive)
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 768) {
+        elements.sidebar.classList.remove('-translate-x-full');
+        elements.toggleBtn.setAttribute('aria-expanded', 'true');
+      } else {
+        elements.toggleBtn.setAttribute('aria-expanded', elements.sidebar.classList.contains('-translate-x-full') ? 'false' : 'true');
+      }
+    });
+
   </script>
 </body>
 </html>
